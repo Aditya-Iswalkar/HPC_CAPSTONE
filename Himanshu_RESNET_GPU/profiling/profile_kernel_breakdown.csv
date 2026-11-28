@@ -1,0 +1,3 @@
+precision,gpu_name,steps,total_kernel_ms,kernel_ms_per_step,tensor_core_ms,layout_transpose_ms,gemm_fp32_ms,winograd_fp32_ms,batchnorm_ms,other_ms,note
+FP32,Tesla T4,5,455.855,91.17,0.0,0.0,125.399,124.006,52.242,154.208,recomputed from fp32_top_kernels.txt: profiler annotations (ProfilerStep* 155.639 ms; Optimizer.step#SGD.step 10.181 ms) removed from the 621.675 ms total
+AMP_FP16,Tesla T4,5,192.970,38.59,65.996,45.772,0.0,0.0,23.617,57.585,recomputed from amp_fp16_top_kernels.txt: annotations (ProfilerStep* 363.366 ms; Optimizer.step#SGD.step 11.964 ms) removed from the 568.300 ms total; tensor_core_ms counts only xmma/s1688 kernels in the top-25 list so it is a lower bound
