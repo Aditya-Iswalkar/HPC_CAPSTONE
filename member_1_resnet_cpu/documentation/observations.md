@@ -1,193 +1,21 @@
-# Member 1 — ResNet-18 CPU Multithreading
-## Experiment Observations and Results
+# Member 1 — ResNet-18 Experiment Observations
 
-## 1. Purpose
+## 1. CPU Thread-Scaling Experiment
 
-This document records observations and performance results from ResNet-18 training experiments on the CIFAR-10 dataset using different CPU thread configurations.
+I compared one-epoch FP32 runs using 1, 2, 4, 6, 8, 10, 12 and 16 CPU threads. Four threads had the lowest measured time (652.698 s) and highest throughput (68.945 images/s). Relative to one thread, the measured time was about 25.1% lower and throughput rose from 51.641 to 68.945 images/s. Increasing the thread count beyond four did not continue to improve performance; the 12- and 16-thread runs were slower than the one-thread baseline. Thread overhead or resource contention may contribute, but I did not measure the cause directly. Each thread count was tested once.
 
-The experiments are conducted on an Apple M4 MacBook Air with 16 GB unified memory.
+## 2. Four-Thread Repeatability Experiment
 
-The objective is to understand how CPU multithreading affects training performance.
+The original and repeat four-thread runs took 652.698 s and 629.596 s, respectively. The repeat was 23.102 s faster (3.54%); throughput rose from 68.945 to 71.474 images/s (3.67%). Both runs recorded the same first-epoch training loss and accuracy (1.8285 and 35.05%) and validation loss and accuracy (1.4204 and 47.86%). Two observations are insufficient to establish statistical significance or a runtime distribution.
 
-## 2. Experiment Status
+## 3. Ten-Epoch Training Experiment
 
-| Activity | Status |
-|---|---|
-| Environment setup | Completed |
-| Hardware verification | Completed |
-| Library installation | Completed |
-| Experiment methodology | Documented |
-| Model implementation | Pending |
-| Baseline training | Pending |
-| Multithreading experiments | Pending |
-| Performance analysis | Pending |
+In the separate four-thread FP32 learning-curve run, training accuracy increased from 35.05% at Epoch 1 to 89.66% at Epoch 10, while training loss decreased from 1.8285 to 0.2965. Validation accuracy reached 79.54% and validation loss reached its minimum, 0.6092379, at Epoch 8. The checkpoint logic retained that epoch because it saves only on a strict improvement in validation loss. At Epoch 9, validation loss increased while training loss continued to decline. This may indicate overfitting, but one run does not establish that conclusively. Validation loss and accuracy partly recovered at Epoch 10, without surpassing Epoch 8's checkpoint result.
 
-## 3. Experiment Results
+## 4. Official Test Evaluation
 
-The following table will be populated after each experiment.
+I evaluated the selected Epoch 8 checkpoint on all 10,000 official CIFAR-10 test images. It produced 7,845 correct predictions, 78.45% accuracy and 0.6340962 test loss. Evaluation took 42.3034 s at 236.387 images/s. The test partition was reserved for final evaluation and was not used for training or checkpoint selection.
 
-| Threads | Total training time (s) | Average epoch time (s) | Throughput (images/s) | Training loss | Training accuracy (%) |
-|---:|---:|---:|---:|---:|---:|
-| 1 | | | | | |
-| 2 | | | | | |
-| 4 | | | | | |
-| 6 | | | | | |
-| 8 | | | | | |
-| 10 | | | | | |
-| 12 | | | | | |
-| 16 | | | | | |
+## 5. Overall Limitations
 
-## 4. Speedup and Parallel Efficiency
-
-The single-thread experiment will be used as the baseline.
-
-Speedup = Single-thread training time / Multi-thread training time
-
-Parallel efficiency = (Speedup / Number of threads) × 100
-
-| Threads | Speedup | Parallel efficiency (%) |
-|---:|---:|---:|
-| 1 | 1.00 | 100.00 |
-| 2 | | |
-| 4 | | |
-| 6 | | |
-| 8 | | |
-| 10 | | |
-| 12 | | |
-| 16 | | |
-
-## 5. Individual Experiment Notes
-
-### Experiment 1 — One CPU thread
-
-**Objective:** Establish the single-thread baseline.
-
-- Configured threads:
-- Training duration:
-- Average epoch time:
-- Throughput:
-- Training loss:
-- Training accuracy:
-- Observations:
-
-### Experiment 2 — Two CPU threads
-
-- Configured threads:
-- Training duration:
-- Average epoch time:
-- Throughput:
-- Training loss:
-- Training accuracy:
-- Observations:
-
-### Experiment 3 — Four CPU threads
-
-- Configured threads:
-- Training duration:
-- Average epoch time:
-- Throughput:
-- Training loss:
-- Training accuracy:
-- Observations:
-
-### Experiment 4 — Six CPU threads
-
-- Configured threads:
-- Training duration:
-- Average epoch time:
-- Throughput:
-- Training loss:
-- Training accuracy:
-- Observations:
-
-### Experiment 5 — Eight CPU threads
-
-- Configured threads:
-- Training duration:
-- Average epoch time:
-- Throughput:
-- Training loss:
-- Training accuracy:
-- Observations:
-
-### Experiment 6 — Ten CPU threads
-
-- Configured threads:
-- Training duration:
-- Average epoch time:
-- Throughput:
-- Training loss:
-- Training accuracy:
-- Observations:
-
-### Experiment 7 — Twelve CPU threads
-
-- Configured threads:
-- Training duration:
-- Average epoch time:
-- Throughput:
-- Training loss:
-- Training accuracy:
-- Observations:
-
-### Experiment 8 — Sixteen CPU threads
-
-- Configured threads:
-- Training duration:
-- Average epoch time:
-- Throughput:
-- Training loss:
-- Training accuracy:
-- Observations:
-
-## 6. Performance Analysis
-
-The following comparisons will be performed after all experiments:
-
-1. Training time against CPU thread count.
-2. Throughput against CPU thread count.
-3. Speedup against CPU thread count.
-4. Parallel efficiency against CPU thread count.
-5. Training accuracy and loss across configurations.
-
-The analysis will identify the thread configuration that provides the best measured performance.
-
-## 7. General Observations
-
-To be completed after experiments.
-
-Points to investigate:
-
-- Whether additional threads improve training performance.
-- Whether performance improvements diminish at higher thread counts.
-- Whether oversubscription affects performance.
-- Whether CPU utilisation and memory consumption change.
-- Whether training accuracy remains comparable across experiments.
-
-## 8. Challenges and Limitations
-
-To be completed during implementation and experimentation.
-
-Potential areas to investigate:
-
-- CPU scheduling overhead.
-- Memory bandwidth limitations.
-- Thread contention.
-- Runtime variability.
-- Thermal and power management effects.
-- Differences between performance and efficiency CPU cores.
-
-These are investigation points, not confirmed observations.
-
-## 9. Final Findings
-
-To be completed after all experiments and performance analysis.
-
-The final findings will summarise:
-
-- Best-performing thread configuration.
-- Measured speedup.
-- Parallel efficiency.
-- Performance limitations.
-- Key learnings from CPU multithreading.
-
+I ran each thread configuration once, performed one additional four-thread repeat and completed one ten-epoch training run on one Apple M4 MacBook Air. I did not measure CPU or per-core utilisation, temperature, power consumption or runtime memory use. CUDA was unavailable and MPS was not used. More repeats and system profiling would be needed to estimate run-to-run variability and test explanations for the observed scaling pattern.

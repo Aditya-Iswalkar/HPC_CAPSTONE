@@ -73,7 +73,7 @@ The following capabilities were checked:
 
 CUDA was unavailable on this Apple Silicon system. MPS was available.
 
-Although MPS is supported, this assigned module deliberately uses CPU execution. The Apple GPU will not be used for Member 1's experiments.
+Although MPS is supported, this assigned module deliberately uses CPU execution. The Apple GPU will not be used.
 
 ## 7. Project Directory
 
@@ -95,30 +95,43 @@ member_1_resnet_cpu/
     └── training_logs/
 ```
 
-## 8. Planned CPU Thread Configurations
+## 8. Completed Experiment Configuration
 
-The following configurations are planned for the CPU multithreading experiments:
+All reported experiments used CPU execution and FP32 precision. The completed experiments were:
 
-| Experiment | Requested PyTorch CPU threads |
+| Experiment | Completed configuration |
 |---|---:|
-| 1 | 1 |
-| 2 | 2 |
-| 3 | 4 |
-| 4 | 6 |
-| 5 | 8 |
-| 6 | 10 |
-| 7 | 12 |
-| 8 | 16 |
+| One-epoch thread scaling | 1, 2, 4, 6, 8, 10, 12 and 16 threads; one run per setting |
+| Four-thread repeatability | One additional one-epoch run at 4 threads |
+| Ten-epoch learning curve | 10 epochs at 4 threads |
 
-Configurations above 10 are intentional. They will help investigate thread oversubscription and scheduling overhead.
+The one-epoch source CSVs are in `results/training_logs/archive/`. The selected ten-epoch CSV is in `results/training_logs/`; the official test-evaluation CSV and selected checkpoint are in `results/test_evaluations/` and `results/checkpoints/`.
 
-The optimal configuration will be determined from measured results rather than assumed in advance.
+CUDA was unavailable. MPS was available but was not used in these experiments.
 
-## 9. Information Still to Be Recorded
+## 9. Using the Existing Python Environment
 
-- Exact training and validation split details.
-- Final model architecture and implementation.
-- PyTorch CPU backend and thread configuration details.
-- Training experiment results.
-- CPU utilisation and memory measurements, where available.
+From the repository root, activate the existing virtual environment and confirm the interpreter:
+
+```sh
+source .venv/bin/activate
+python --version
+python -m pip --version
+```
+
+The root `requirements.txt` records the installed package versions. To create a fresh environment from the recorded requirements, use:
+
+```sh
+python3.13 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+```
+
+These setup commands do not reproduce historical timing results. CPU scheduling, system load and thermal conditions can change measured runtimes.
+
+## 10. Dataset and Results Locations
+
+The CIFAR-10 files are stored at `common/data/`. Training CSVs are under `member_1_resnet_cpu/results/training_logs/`; checkpoints and test-evaluation CSVs are under their corresponding `results/` subdirectories. The seven report graphs are under `member_1_resnet_cpu/graphs/`.
+
+The experiments did not record CPU utilisation, per-core utilisation, temperature, power consumption or runtime memory use.
 

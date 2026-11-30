@@ -1,213 +1,61 @@
-# Member 1 — ResNet-18 CPU Multithreading
-## Experiment Methodology
+# Member 1 — ResNet-18 CPU Experiment Methodology
 
-## 1. Experiment Objective
+## 1. Objective
 
-The objective of this experiment is to evaluate the performance of ResNet-18 training on the CIFAR-10 dataset using CPU multithreading.
+I measured the effect of PyTorch CPU thread count on CIFAR-10 ResNet-18 training performance. I also repeated the four-thread configuration once and conducted a separate ten-epoch run to inspect training and validation behaviour. All reported experiments used CPU execution and FP32 precision on an Apple M4 MacBook Air.
 
-The experiment will investigate how changing the number of CPU threads affects:
+## 2. Dataset and Preprocessing
 
-- Total training time.
-- Average epoch execution time.
-- Training throughput.
-- Training loss.
-- Training accuracy.
-- Parallel speedup and efficiency.
+I used CIFAR-10, which contains 50,000 original training images and 10,000 official test images. The loader splits the original training partition reproducibly into 45,000 training images and 5,000 validation images using seed 42. The official test partition is kept separate for final evaluation.
 
-The experiments will be conducted on an Apple M4 processor using PyTorch CPU execution.
+Images are 32 × 32 RGB. The loader applies `ToTensor` and channel normalisation with mean `(0.4914, 0.4822, 0.4465)` and standard deviation `(0.2470, 0.2435, 0.2616)`. Training batches are shuffled using a seeded generator; validation and test loaders are not shuffled. Batch size is 128 and `num_workers` is 0.
 
-## 2. Dataset
+## 3. Model and Shared Training Settings
 
-**Dataset:** CIFAR-10
+I used `torchvision.models.resnet18(weights=None)`, replacing the initial convolution with a 3 × 3, stride-1, padding-1 convolution, replacing max-pooling with `Identity`, and changing the classifier to 10 outputs. The residual stages are retained.
 
-CIFAR-10 is a standard image classification dataset containing 60,000 colour images distributed across 10 classes.
-
-| Dataset property | Details |
+| Parameter | Setting |
 |---|---|
-| Total images | 60,000 |
-| Training images | 50,000 |
-| Test images | 10,000 |
-| Image dimensions | 32 × 32 pixels |
-| Colour channels | 3 (RGB) |
-| Number of classes | 10 |
+| Device and precision | CPU, FP32 |
+| Optimiser | SGD |
+| Learning rate | 0.1 |
+| Momentum | 0.9 |
+| Weight decay | 0.0005 |
+| Loss | `CrossEntropyLoss` |
+| Seed | 42 |
 
-The dataset will be obtained using the torchvision CIFAR-10 dataset utility.
+The training code seeds Python, NumPy when installed, and PyTorch. It sets the requested intra-op thread count with `torch.set_num_threads(n)` before model and data-tensor creation.
 
-The training dataset will be used for model training. A validation subset will be separated from the training data if validation-based model assessment is used.
+## 4. Experiment 1 — One-Epoch CPU Thread Scaling
 
-The test dataset will be reserved for final evaluation.
+I ran one epoch at each of these thread counts: **1, 2, 4, 6, 8, 10, 12 and 16**. Each run used the shared FP32 CPU configuration and processed the 45,000-image training subset in 352 batches. The designated original four-thread run is the four-thread point in this comparison; I did not substitute the repeat run.
 
-## 3. Model Architecture
+## 5. Experiment 2 — Four-Thread Repeatability
 
-**Model:** Adapted ResNet-18
+I conducted one additional one-epoch run at four threads, using the same seed and training settings as the original four-thread run. This provides one comparison of run-to-run timing variation; two observations do not establish a statistical distribution.
 
-ResNet-18 is a convolutional neural network based on residual learning.
+## 6. Experiment 3 — Ten-Epoch Learning Curve
 
-The standard ResNet-18 architecture will be adapted for CIFAR-10, which contains smaller 32 × 32 images and 10 output classes.
+I conducted a separate ten-epoch run using CPU, FP32, four threads, batch size 128, and the same dataset split and training settings. I recorded training and validation loss and accuracy each epoch. Training metrics are measured on examples used for parameter updates; validation metrics are measured on the held-out 5,000-image subset. Validation loss determines the retained checkpoint.
 
-Planned modifications:
+## 7. Timing and Metric Definitions
 
-1. Change the first convolutional layer to use a 3 × 3 kernel with stride 1.
-2. Remove the initial max-pooling layer.
-3. Change the final fully connected layer to output 10 classes.
+For each training epoch, the timer starts immediately before iterating over the training DataLoader and stops after the final training batch. It includes data loading and training operations, but excludes dataset setup or download, model initialisation, validation, checkpoint saving, and test evaluation.
 
-These modifications make the architecture more suitable for CIFAR-10 image dimensions.
+For the one-epoch experiments, the training image count is 45,000:
 
-## 4. Training Configuration
+- **Throughput** = training images / training time = 45,000 / training time.
+- **Speedup(n)** = T₁ / Tₙ, where T₁ is the one-thread time and Tₙ is the time at n threads.
+- **Efficiency(n)** = speedup(n) / n × 100%.
 
-| Parameter | Planned value |
-|---|---|
-| Dataset | CIFAR-10 |
-| Model | Adapted ResNet-18 |
-| Execution device | CPU |
-| Numerical precision | FP32 |
-| Batch size | 128 |
-| Initial number of epochs | 10 |
-| Optimizer | Stochastic Gradient Descent (SGD) |
-| Loss function | Cross-Entropy Loss |
-| Random seed | 42 |
-| Image dimensions | 32 × 32 × 3 |
+Parallel efficiency is calculated from timing results; it is not a measurement of CPU utilisation. The ten-epoch CSV records per-epoch training time and throughput, as well as training and validation metrics.
 
-All thread configurations will use the same model architecture, dataset, preprocessing, optimizer, batch size, number of epochs and random seed.
+## 8. Validation, Checkpointing and Test Evaluation
 
-Any later changes to these settings will be documented separately.
+After each training epoch, the training code evaluates the validation loader in evaluation mode without gradient tracking. It saves the best checkpoint when validation loss is strictly lower than the previous best. The official test loader is reserved for a separate final evaluation of the selected checkpoint and is not used for training or checkpoint selection.
 
-## 5. CPU Thread Configurations
+## 9. Result Records and Limitations
 
-The Apple M4 system reports 10 CPU cores: 4 performance cores and 6 efficiency cores.
+The training CSVs record run ID, epoch, precision, thread count, seed, batch size, optimiser settings, training metrics, timing, throughput and validation metrics. The test-evaluation CSV records the checkpoint, best epoch, device, precision, test metrics, evaluation time and throughput. Graph-generation scripts read the selected CSV records; speedup and parallel efficiency are derived from the selected scaling times.
 
-The following PyTorch CPU thread configurations are planned:
-
-| Experiment | Number of threads |
-|---|---:|
-| 1 | 1 |
-| 2 | 2 |
-| 3 | 4 |
-| 4 | 6 |
-| 5 | 8 |
-| 6 | 10 |
-| 7 | 12 |
-| 8 | 16 |
-
-PyTorch CPU threading will be controlled using:
-
-```python
-torch.set_num_threads(number_of_threads)
-```
-
-The thread count will be configured before model training and relevant tensor operations begin.
-
-Configurations above the reported CPU core count are intentional. They will help investigate whether oversubscription introduces scheduling overhead or reduces performance.
-
-The best-performing configuration will be identified from measured results.
-
-## 6. Benchmarking Methodology
-
-The following procedure will be used for each thread configuration:
-
-1. Set the required PyTorch CPU thread count.
-2. Set the random seed.
-3. Initialise the adapted ResNet-18 model.
-4. Prepare the CIFAR-10 training data.
-5. Run the training process for the planned number of epochs.
-6. Record the training time for each epoch.
-7. Record training loss and accuracy.
-8. Calculate throughput.
-9. Save experiment results for comparison.
-
-Where practical, repeated runs will be performed to assess timing consistency.
-
-The timing methodology will distinguish training time from dataset download, initial setup and final evaluation.
-
-The same timing boundaries will be applied across configurations.
-
-## 7. Performance Metrics
-
-### 7.1 Training Time
-
-The total time taken to complete the training process.
-
-### 7.2 Average Epoch Time
-
-Average execution time per training epoch.
-
-Average epoch time = Total training time / Number of epochs.
-
-### 7.3 Training Throughput
-
-The number of training images processed per second.
-
-Throughput = Total training images processed / Total training time.
-
-### 7.4 Speedup
-
-Speedup compares the single-thread execution time with the execution time using multiple threads.
-
-Speedup = T1 / Tn
-
-Where:
-
-- T1 = execution time using one thread.
-- Tn = execution time using n threads.
-
-### 7.5 Parallel Efficiency
-
-Parallel efficiency measures speedup relative to the number of threads used.
-
-Efficiency = (Speedup / n) × 100
-
-Where n represents the number of configured CPU threads.
-
-### 7.6 Training Loss and Accuracy
-
-Training loss and accuracy will be monitored to understand model learning behaviour and ensure that performance comparisons are not based on execution time alone.
-
-## 8. Result Recording
-
-The following information will be retained for every experiment:
-
-- Experiment identifier.
-- Configured CPU thread count.
-- Number of training epochs.
-- Training time per epoch.
-- Total training time.
-- Average epoch time.
-- Training throughput.
-- Training loss.
-- Training accuracy.
-- Validation accuracy, if validation is used.
-- Relevant system and software configuration.
-
-Results will be stored in CSV format for further analysis.
-
-Graphs will be generated to compare thread count against training time, throughput, speedup and efficiency.
-
-## 9. Expected Analysis
-
-The experiments will investigate:
-
-- Whether increasing CPU threads reduces training time.
-- Whether performance improves consistently as thread count increases.
-- At what point performance gains begin to diminish.
-- Whether configurations above 10 threads introduce performance overhead.
-- Which thread configuration provides the best measured performance.
-
-No assumption will be made that increasing thread count always improves performance.
-
-## 10. Experimental Limitations
-
-The experiments are conducted on one Apple M4 system with a unified-memory architecture.
-
-Results may differ on systems with different processor architectures, CPU core configurations, memory bandwidth and operating systems.
-
-PyTorch and its underlying CPU libraries may also influence thread scheduling and execution performance.
-
-The findings will therefore be interpreted in the context of the tested hardware and software environment.
-
-## 11. Experiment Status
-
-At the time of preparing this methodology, the environment setup is complete.
-
-The ResNet-18 implementation and CPU performance experiments are pending.
-
-All planned configurations and results will be updated as the experiments are executed.
+I ran each scaling thread count once, performed one additional four-thread repeat, and conducted one ten-epoch run on one Apple M4 MacBook Air. I did not measure CPU or per-core utilisation, temperature, power consumption or runtime memory use. CUDA was unavailable and I did not use MPS.

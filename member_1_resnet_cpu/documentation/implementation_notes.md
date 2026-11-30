@@ -1,303 +1,46 @@
-# Member 1 — ResNet-18 CPU Multithreading
-## Implementation Notes
+# Member 1 — ResNet-18 Implementation Notes
 
-## 1. Implementation Overview
+## 1. Overview
 
-This module implements and benchmarks ResNet-18 training on the CIFAR-10 image classification dataset.
+I implemented CPU training and official test evaluation for a CIFAR-10-adapted ResNet-18. The experiment configuration and result records are in `member_1_resnet_cpu/`; CIFAR-10 data is stored under the repository-level `common/data/` directory.
 
-The implementation uses PyTorch and torchvision, with CPU execution on an Apple M4 processor.
+## 2. Model
 
-The primary objective is to study how different CPU thread configurations influence deep learning training performance.
+`code/model.py` builds `torchvision.models.resnet18(weights=None)`, replaces its first convolution with a 3 × 3 convolution using stride 1 and padding 1, replaces the initial max-pooling layer with `nn.Identity`, and replaces the classifier with a 10-output linear layer. The residual stages are retained. The resulting model has 11,173,962 parameters, accepts batches shaped `[128, 3, 32, 32]`, and produces `[128, 10]` outputs.
 
-The implementation will be developed in Python.
+## 3. Dataset Pipeline
 
-## 2. Technology Stack
+`code/dataset.py:get_cifar10_loaders` loads the CIFAR-10 training and official test partitions with torchvision. It applies `ToTensor` and normalisation using mean `(0.4914, 0.4822, 0.4465)` and standard deviation `(0.2470, 0.2435, 0.2616)`.
 
-| Technology | Purpose |
-|---|---|
-| Python | Main programming language |
-| PyTorch | Neural network implementation and training |
-| torchvision | CIFAR-10 dataset and image transformations |
-| NumPy | Numerical operations |
-| pandas | Experiment result management |
-| Matplotlib | Performance visualisation |
-| tqdm | Training progress monitoring |
+The original 50,000-image training partition is split with seed 42 into:
 
-## 3. ResNet-18 Architecture
+- Training subset: 45,000 images.
+- Validation subset: 5,000 images.
+- Official test subset: 10,000 images, separate from training and validation.
 
-ResNet-18 is a convolutional neural network that uses residual connections.
+The loader returns three DataLoaders in this order: training, validation, official test. Training shuffles with a seeded generator; validation and test do not. The batch size is 128 and the worker count is 0.
 
-A residual block allows information to bypass certain convolutional layers through a shortcut connection.
+## 4. Training Configuration and Workflow
 
-This helps train deeper neural networks by improving gradient propagation.
+`code/config.py` contains the shared values used by the experiments: CPU, FP32, 10 classes, batch size 128, seed 42, learning rate 0.1, momentum 0.9, weight decay 0.0005, and thread counts 1, 2, 4, 6, 8, 10, 12 and 16. `code/train.py` uses SGD and `CrossEntropyLoss`; it sets threads with `torch.set_num_threads`, seeds Python, NumPy when available, and PyTorch, then writes a unique run-ID CSV and best-validation-loss checkpoint.
 
-The standard ResNet-18 architecture is designed around ImageNet-sized images. CIFAR-10 images are much smaller, at 32 × 32 pixels.
+The thread-scaling and repeatability runs each used one epoch. The learning-curve run used ten epochs at four threads. These run lengths are separate experiment choices; the thread-scaling runs were not ten epochs each.
 
-Therefore, the following architecture modifications are planned:
+The training timer starts immediately before iteration over the training DataLoader and ends after its final batch. It includes data loading and training operations; validation and checkpoint saving occur after the timer. Throughput is the 45,000-image training subset divided by training time. The graph-generation code calculates speedup from the one-thread time and efficiency from speedup divided by thread count.
 
-1. Replace the first convolutional layer with a 3 × 3 convolution using stride 1.
-2. Remove the initial max-pooling layer.
-3. Replace the final fully connected classification layer with an output layer containing 10 classes.
+## 5. Validation and Checkpoint Selection
 
-The remaining ResNet-18 residual stages will be retained.
+After each epoch, `train.py` evaluates the validation DataLoader in evaluation mode and without gradient tracking. It saves the checkpoint only when validation loss is strictly lower than the best recorded value. The official test DataLoader is not used in this training or checkpoint-selection path.
 
-## 4. Dataset Preparation
+## 6. Official Test Evaluation
 
-The CIFAR-10 dataset will be loaded through torchvision.
+`code/evaluate_test.py` loads the configured checkpoint on CPU, strictly loads its model state dict into the same model builder, and selects the official test DataLoader returned by `get_cifar10_loaders`. It evaluates in FP32 with the model in evaluation mode and gradient tracking disabled. It checks that exactly 10,000 test images were processed and writes a uniquely named CSV under `results/test_evaluations/`.
 
-The implementation will include:
+## 7. Graphs and Result Files
 
-- Dataset download and loading.
-- Conversion of images into tensors.
-- Training data transformations.
-- Normalisation.
-- Training and validation data separation, if validation is used.
-- DataLoader creation for batch processing.
+- `code/generate_performance_graphs.py` reads the explicitly selected one-epoch CSVs under `results/training_logs/archive/` and creates the thread-scaling and four-thread repeatability graphs.
+- `code/generate_learning_curve_graphs.py` reads the selected ten-epoch run CSV and creates the training/validation accuracy and loss graphs.
+- Training CSVs are stored under `results/training_logs/`; the selected checkpoint is under `results/checkpoints/`; official test metrics are under `results/test_evaluations/`.
+- The seven graph PNGs are stored under `graphs/`.
 
-The test dataset will remain separate from model training and will be used for final evaluation.
-
-The same preprocessing configuration will be maintained across all CPU thread experiments.
-
-## 5. CPU Execution
-
-The model will explicitly use the CPU.
-
-The implementation will use:
-
-```python
-device = torch.device("cpu")
-```
-
-The model and input tensors will be moved to the selected device.
-
-Apple MPS and CUDA will not be used for this module.
-
-## 6. CPU Multithreading
-
-PyTorch supports CPU parallelism through its underlying CPU execution libraries.
-
-The number of intra-operation CPU threads will be controlled using:
-
-```python
-torch.set_num_threads(number_of_threads)
-```
-
-This setting controls the number of threads used for parallel CPU operations within PyTorch.
-
-The thread configuration will be applied before model training and relevant tensor operations.
-
-The planned configurations are:
-
-```python
-thread_counts = [1, 2, 4, 6, 8, 10, 12, 16]
-```
-
-Each configuration will be evaluated independently.
-
-The implementation will record the configured thread count alongside the experiment results.
-
-## 7. Training Pipeline
-
-The training process will follow these stages:
-
-1. Load the CIFAR-10 dataset.
-2. Apply image transformations and normalisation.
-3. Create training and validation loaders as applicable.
-4. Initialise the adapted ResNet-18 model.
-5. Configure the loss function.
-6. Configure the SGD optimiser.
-7. Set the CPU thread count.
-8. Execute the training loop.
-9. Calculate training loss and accuracy.
-10. Record epoch execution time.
-11. Save training logs and experiment results.
-
-The initial training configuration uses a batch size of 128 and 10 epochs.
-
-## 8. Loss Function and Optimiser
-
-### Cross-Entropy Loss
-
-Cross-Entropy Loss will be used for the 10-class image classification task.
-
-It measures the difference between the model's predicted class probabilities and the actual class labels.
-
-### Stochastic Gradient Descent
-
-The model will use the Stochastic Gradient Descent (SGD) optimiser.
-
-The optimiser updates model parameters based on the calculated gradients.
-
-The learning rate, momentum and weight decay settings will be explicitly recorded in the implementation so that experiments remain reproducible.
-
-## 9. Timing and Performance Measurement
-
-Training time will be measured using Python's high-resolution performance timer.
-
-Example:
-
-```python
-import time
-
-start_time = time.perf_counter()
-
-# Training operations
-
-end_time = time.perf_counter()
-
-elapsed_time = end_time - start_time
-```
-
-The measurement will exclude dataset downloading and unrelated setup operations.
-
-Epoch-level timing will also be recorded.
-
-Throughput will be calculated using the number of training images processed divided by training execution time.
-
-## 10. Result Storage
-
-The implementation will retain:
-
-- Thread count.
-- Epoch number.
-- Training loss.
-- Training accuracy.
-- Epoch duration.
-- Total training duration.
-- Training throughput.
-
-Results will be stored in CSV format.
-
-Training logs will be retained separately to support debugging and analysis.
-
-Graphs will be generated using Matplotlib.
-
-## 11. Proposed Code Organisation
-
-```text
-member_1_resnet_cpu/
-│
-├── code/
-│   ├── model.py
-│   ├── dataset.py
-│   ├── train.py
-│   ├── benchmark.py
-│   └── utils.py
-│
-├── documentation/
-│   ├── environment_setup.md
-│   ├── experiment_methodology.md
-│   ├── implementation_notes.md
-│   └── observations.md
-│
-├── results/
-│   ├── training_logs/
-│   └── experiment_results.csv
-│
-├── graphs/
-│
-└── profiling/
-```
-
-The files will be created progressively as the implementation is developed.
-
-## 12. Reproducibility Considerations
-
-The implementation will use a fixed random seed for repeatability.
-
-The following settings will remain consistent across the thread experiments:
-
-- Dataset.
-- Model architecture.
-- Data preprocessing.
-- Optimiser configuration.
-- Batch size.
-- Number of epochs.
-- Random seed.
-- Timing methodology.
-
-Only the CPU thread configuration will change during the primary comparison.
-
-The actual runtime configuration and any deviations will be documented.
-
-## 13. Implementation Status
-
-The environment setup and experiment methodology documentation have been prepared.
-
-The model, dataset pipeline, training loop, benchmarking and result logging are yet to be implemented.
-
-No performance results are claimed at this stage.
-
-## CIFAR-10 Dataset Implementation
-
-Implemented the dataset loading pipeline using PyTorch and torchvision.
-
-The implementation:
-- Downloads CIFAR-10 training and test datasets.
-- Converts images into PyTorch tensors.
-- Applies channel-wise normalisation.
-- Creates training and test DataLoaders.
-- Uses a batch size of 128.
-- Uses zero additional data-loading workers initially.
-- Sets a fixed random seed for reproducible training-data shuffling.
-
-### Initial Dataset Verification
-
-The dataset loader was tested successfully.
-
-- Training samples: 50,000
-- Test samples: 10,000
-- Batch image shape: [128, 3, 32, 32]
-- Batch label shape: [128]
-- Image data type: float32
-
-The output confirms that the dataset is loading in the expected format.
-
-## ResNet-18 Model Implementation
-
-Implemented the ResNet-18 architecture using torchvision and
-adapted it for the CIFAR-10 classification task.
-
-The following architectural changes were made:
-
-- Replaced the initial 7x7 convolution with a 3x3 convolution.
-- Changed the initial convolution stride from 2 to 1.
-- Removed the initial max-pooling operation.
-- Replaced the final fully connected layer to produce 10 class outputs.
-- Used random initialisation instead of pretrained ImageNet weights.
-
-### Model Verification
-
-The model was tested using a sample batch of 128 images.
-
-- Input shape: [128, 3, 32, 32]
-- Output shape: [128, 10]
-- Total parameters: 11,173,962
-
-The test completed successfully, confirming that the
-adapted architecture accepts CIFAR-10 images and produces
-10 output scores per image.
-
-## Experiment Configuration Implementation
-
-Created a central configuration file to manage the parameters
-used in the ResNet-18 CPU experiments.
-
-The configuration currently includes:
-
-- Model: ResNet-18
-- Device: CPU
-- Precision: FP32
-- Batch size: 128
-- Epochs: 10
-- Proposed optimiser: SGD
-- Proposed learning rate: 0.1
-- Proposed momentum: 0.9
-- Proposed weight decay: 0.0005
-- Random seed: 42
-- CPU thread configurations: 1, 2, 4, 6, 8, 10, 12 and 16
-
-The configuration file was tested successfully.
-
-Note: The training hyperparameters are provisional and
-will be finalised after coordination with the GPU experiment member.
+The files contain the recorded experiment data. No separate console-output log is retained. Historical runtimes are measurements from those runs and should not be treated as guaranteed reproduction timings.
