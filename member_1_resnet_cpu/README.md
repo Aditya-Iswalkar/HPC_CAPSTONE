@@ -13,13 +13,13 @@ This module implements a CIFAR-10-adapted ResNet-18, CPU training in FP32, threa
 | `code/evaluate_test.py` | Evaluates the checkpoint selected by its configured Run ID on the official test set |
 | `code/generate_performance_graphs.py` | Generates thread-scaling and repeatability graphs from selected CSV records |
 | `code/generate_learning_curve_graphs.py` | Generates learning-curve graphs from the configured ten-epoch CSV |
-| `results/training_logs/` | Per-run CSVs, archived one-epoch runs and the combined one-epoch summary |
+| `results/training_logs/` | Structured per-run CSV measurements, including the selected and additional ten-epoch runs; archived one-epoch runs and the combined one-epoch summary |
 | `results/checkpoints/` | Saved best-validation-loss model checkpoint(s) |
 | `results/test_evaluations/` | Official test-evaluation CSV records |
 | `graphs/` | Seven existing report graphs |
 | `documentation/` | Setup, methodology, implementation notes, observations and final reports |
 
-CIFAR-10 data is stored at the repository-level `common/data/` path, outside this module directory.
+CIFAR-10 data is stored at the repository-level `common/data/` path, outside this module directory. Separate console or per-epoch text training logs were not retained; the CSV files are structured metric records, not console logs. The `profiling/` directory exists but contains no profiling artifacts.
 
 ## Existing Python Environment
 

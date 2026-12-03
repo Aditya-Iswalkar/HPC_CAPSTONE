@@ -87,12 +87,22 @@ Member 1 directory:
 
 ```text
 member_1_resnet_cpu/
+├── README.md
 ├── code/
+│   ├── model.py, dataset.py, config.py
+│   ├── train.py, evaluate_test.py
+│   └── graph-generation and validation scripts
 ├── documentation/
-├── graphs/
-├── profiling/
+│   ├── member_1_final_report.md and .docx
+│   ├── explanation.md
+│   └── setup, methodology, implementation and observations
+├── graphs/                    # seven report figures
+├── profiling/                 # exists; empty (no profiling evidence collected)
 └── results/
+    ├── checkpoints/
+    ├── test_evaluations/
     └── training_logs/
+        └── archive/
 ```
 
 ## 8. Completed Experiment Configuration
@@ -105,7 +115,7 @@ All reported experiments used CPU execution and FP32 precision. The completed ex
 | Four-thread repeatability | One additional one-epoch run at 4 threads |
 | Ten-epoch learning curve | 10 epochs at 4 threads |
 
-The one-epoch source CSVs are in `results/training_logs/archive/`. The selected ten-epoch CSV is in `results/training_logs/`; the official test-evaluation CSV and selected checkpoint are in `results/test_evaluations/` and `results/checkpoints/`.
+The one-epoch source CSVs are in `results/training_logs/archive/`. Two ten-epoch CSVs are in `results/training_logs/`: `20261129_204435_fp32_threads4_22e7a595554e42c694b1e652e1ed3b01.csv` is the selected report run and source of its learning-curve results; `20261128_231942_fp32_threads4_77863e4a.csv` is a complete additional run retained as unreported raw data. The official test-evaluation CSV and selected checkpoint are in `results/test_evaluations/` and `results/checkpoints/`.
 
 CUDA was unavailable. MPS was available but was not used in these experiments.
 
@@ -133,5 +143,5 @@ These setup commands do not reproduce historical timing results. CPU scheduling,
 
 The CIFAR-10 files are stored at `common/data/`. Training CSVs are under `member_1_resnet_cpu/results/training_logs/`; checkpoints and test-evaluation CSVs are under their corresponding `results/` subdirectories. The seven report graphs are under `member_1_resnet_cpu/graphs/`.
 
-The experiments did not record CPU utilisation, per-core utilisation, temperature, power consumption or runtime memory use.
+The experiments did not record CPU utilisation, per-core utilisation, temperature, power consumption or runtime memory use. Separate console or per-epoch text training logs were not retained; the CSV files contain structured measurement records, not console logs. The `profiling/` directory exists but is empty.
 
