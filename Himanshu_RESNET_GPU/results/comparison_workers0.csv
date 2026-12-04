@@ -1,3 +1,0 @@
-precision,runs,mean_epoch_time_s,std_epoch_time_within_run_s,std_epoch_time_across_runs_s,total_train_time_s,throughput_img_s,final_test_acc_pct,best_test_acc_pct,final_train_loss,peak_mem_allocated_mb,peak_mem_reserved_mb,gpu_util_mean_pct,speedup_vs_fp32,time_reduction_pct,memory_reduction_pct,test_acc_diff_pp,best_test_acc_diff_pp
-AMP_FP16,1,27.105,0.086,,82.54,1844.7,67.56,67.56,0.891,444.5,542.0,53.5,1.349,25.86,40.61,-2.8,-2.8
-FP32,1,36.561,0.326,,111.543,1367.63,70.36,70.36,0.898,748.5,958.0,98.0,1.0,0.0,0.0,0.0,0.0
